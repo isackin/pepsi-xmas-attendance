@@ -25,33 +25,47 @@ function requireEnv(name: string): string {
   return value;
 }
 
-function loadPrivateKey(): { email: string; key: string } {
-  const jsonPath = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_PATH?.trim();
-  if (jsonPath) {
-    const absolute = resolve(process.cwd(), jsonPath);
-    const raw = JSON.parse(readFileSync(absolute, "utf8")) as {
-      client_email: string;
-      private_key: string;
-    };
-    return { email: raw.client_email, key: raw.private_key };
-  }
+function loadPrivateKeyFromJsonFile(jsonPath: string): {
+  email: string;
+  key: string;
+} {
+  // turbopackIgnore: keep Vercel from tracing the whole repo via dynamic cwd paths
+  const absolute = resolve(
+    /* turbopackIgnore: true */ process.cwd(),
+    jsonPath,
+  );
+  const raw = JSON.parse(readFileSync(absolute, "utf8")) as {
+    client_email: string;
+    private_key: string;
+  };
+  return { email: raw.client_email, key: raw.private_key };
+}
 
-  const email = requireEnv("GOOGLE_SERVICE_ACCOUNT_EMAIL");
+function loadPrivateKey(): { email: string; key: string } {
+  // Prefer env credentials on Vercel / production (no filesystem JSON).
   const b64 = process.env.GOOGLE_PRIVATE_KEY_B64?.trim();
   if (b64) {
     return {
-      email,
+      email: requireEnv("GOOGLE_SERVICE_ACCOUNT_EMAIL"),
       key: Buffer.from(b64, "base64").toString("utf8"),
     };
   }
 
   const rawKey = process.env.GOOGLE_PRIVATE_KEY?.trim();
   if (rawKey) {
-    return { email, key: rawKey.replace(/\\n/g, "\n") };
+    return {
+      email: requireEnv("GOOGLE_SERVICE_ACCOUNT_EMAIL"),
+      key: rawKey.replace(/\\n/g, "\n"),
+    };
+  }
+
+  const jsonPath = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_PATH?.trim();
+  if (jsonPath && process.env.NODE_ENV !== "production") {
+    return loadPrivateKeyFromJsonFile(jsonPath);
   }
 
   throw new Error(
-    "Provide GOOGLE_SERVICE_ACCOUNT_JSON_PATH, GOOGLE_PRIVATE_KEY_B64, or GOOGLE_PRIVATE_KEY",
+    "Provide GOOGLE_PRIVATE_KEY_B64, GOOGLE_PRIVATE_KEY, or (dev only) GOOGLE_SERVICE_ACCOUNT_JSON_PATH",
   );
 }
 
