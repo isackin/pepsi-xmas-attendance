@@ -38,6 +38,20 @@ export async function remember<T>(
   return promise;
 }
 
+export function peekRemembered<T>(key: string): T | undefined {
+  const hit = store.get(key) as CacheEntry<T> | undefined;
+  if (!hit) return undefined;
+  if (hit.expiresAt <= monotonicNow()) {
+    store.delete(key);
+    return undefined;
+  }
+  return hit.value;
+}
+
+export function setRemembered<T>(key: string, value: T, ttlMs: number) {
+  store.set(key, { value, expiresAt: monotonicNow() + ttlMs });
+}
+
 export function invalidateCache(keys?: string[]) {
   if (!keys) {
     store.clear();

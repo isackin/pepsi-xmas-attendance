@@ -97,8 +97,8 @@ export async function markPresentAdminScanAction(
       slug,
       via: "admin_scan",
     });
-    revalidatePath("/admin");
-    revalidatePath(`/e/${slug}`);
+    // Skip revalidatePath here — it adds latency on every scan.
+    // Admin list reads the in-memory Sheets cache which we patch on write.
     return {
       ok: true,
       alreadyPresent: result.alreadyPresent,

@@ -3,7 +3,7 @@ import { invalidateCache, remember } from "@/lib/sheets/cache";
 import { META_HEADERS, type Meta } from "@/lib/sheets/types";
 
 const META_CACHE_KEY = "meta";
-const META_TTL_MS = 30_000;
+const META_TTL_MS = 120_000;
 
 const DEFAULT_META: Meta = {
   eventName: "PCPPI Christmas Party Attendance",

@@ -3,12 +3,16 @@ import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/brand/AppHeader";
 import { QrScannerLazy } from "@/components/scan/QrScannerLazy";
 import { requireAdminSession } from "@/lib/auth/session";
+import { listEmployees } from "@/lib/sheets/employees";
 
 export default async function AdminScanPage() {
   const session = await requireAdminSession();
   if (!session) {
     redirect("/login");
   }
+
+  // Warm the employees cache so the first scan can skip a full sheet read.
+  void listEmployees();
 
   return (
     <div className="flex min-h-full flex-1 flex-col text-[#0b1220] safe-pb">

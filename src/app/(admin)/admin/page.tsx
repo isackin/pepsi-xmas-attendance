@@ -16,7 +16,7 @@ export default async function AdminPage() {
   }
 
   const [employees, meta] = await Promise.all([
-    listEmployees({ fresh: true }),
+    listEmployees(),
     getMeta(),
   ]);
 

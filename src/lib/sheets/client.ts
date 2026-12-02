@@ -73,7 +73,7 @@ function sleep(ms: number) {
   return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 }
 
-const SHEETS_TIMEOUT_MS = 20_000;
+const SHEETS_TIMEOUT_MS = 12_000;
 
 function withTimeout<T>(operation: () => Promise<T>, ms = SHEETS_TIMEOUT_MS) {
   return new Promise<T>((resolve, reject) => {
@@ -115,7 +115,7 @@ function isRetryableSheetsError(error: unknown) {
 
 export async function withSheetsRetry<T>(
   operation: () => Promise<T>,
-  attempts = 5,
+  attempts = 3,
 ): Promise<T> {
   let lastError: unknown;
 

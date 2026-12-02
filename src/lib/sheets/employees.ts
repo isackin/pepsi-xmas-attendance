@@ -1,5 +1,10 @@
 import { getSheet, withSheetsRetry } from "@/lib/sheets/client";
-import { invalidateCache, remember } from "@/lib/sheets/cache";
+import {
+  invalidateCache,
+  peekRemembered,
+  remember,
+  setRemembered,
+} from "@/lib/sheets/cache";
 import {
   EMPLOYEE_HEADERS,
   type AttendanceStatus,
@@ -9,7 +14,7 @@ import {
 import { slugifyName } from "@/lib/slug";
 
 const EMPLOYEES_CACHE_KEY = "employees:list";
-const EMPLOYEES_TTL_MS = 8_000;
+const EMPLOYEES_TTL_MS = 120_000;
 
 function normalizeStatus(value: unknown): AttendanceStatus {
   const status = String(value ?? "").trim().toLowerCase();
@@ -99,22 +104,77 @@ export async function getEmployeeById(id: string): Promise<Employee | null> {
   return employees.find((employee) => employee.id === target) ?? null;
 }
 
+function matchesEmployee(
+  employee: Employee,
+  options: { slug?: string; id?: string },
+) {
+  if (options.id && employee.id === options.id) return true;
+  if (options.slug && employee.slug === options.slug.trim().toLowerCase()) {
+    return true;
+  }
+  return false;
+}
+
+function patchEmployeesCache(updated: Employee) {
+  const cached = peekRemembered<Employee[]>(EMPLOYEES_CACHE_KEY);
+  if (!cached) {
+    invalidateEmployeesCache();
+    return;
+  }
+  setRemembered(
+    EMPLOYEES_CACHE_KEY,
+    cached.map((employee) =>
+      employee.id === updated.id || employee.slug === updated.slug
+        ? updated
+        : employee,
+    ),
+    EMPLOYEES_TTL_MS,
+  );
+}
+
 export async function markEmployeePresent(options: {
   slug?: string;
   id?: string;
   via: Exclude<CheckInVia, "">;
   checkedInAt: string;
 }): Promise<{ employee: Employee; alreadyPresent: boolean }> {
+  // Fast path: warm cache avoids a full sheet read for duplicates.
+  const cached = peekRemembered<Employee[]>(EMPLOYEES_CACHE_KEY);
+  const cachedMatch = cached?.find((employee) =>
+    matchesEmployee(employee, options),
+  );
+  if (cachedMatch?.status === "Present") {
+    return { employee: cachedMatch, alreadyPresent: true };
+  }
+
   const sheet = await employeesSheet();
-  const rows = await withSheetsRetry(() => sheet.getRows());
-  const row = rows.find((candidate) => {
-    const employee = mapEmployee(candidate);
-    if (options.id && employee.id === options.id) return true;
-    if (options.slug && employee.slug === options.slug.toLowerCase()) {
-      return true;
+  let row = null as Awaited<ReturnType<typeof sheet.getRows>>[number] | null;
+
+  if (cachedMatch?.rowNumber) {
+    const rows = await withSheetsRetry(
+      () => sheet.getRows({ offset: cachedMatch.rowNumber - 2, limit: 1 }),
+      2,
+    );
+    row = rows[0] ?? null;
+  }
+
+  if (!row) {
+    const rows = await withSheetsRetry(() => sheet.getRows(), 2);
+    row =
+      rows.find((candidate) =>
+        matchesEmployee(mapEmployee(candidate), options),
+      ) ?? null;
+
+    if (rows.length > 0) {
+      setRemembered(
+        EMPLOYEES_CACHE_KEY,
+        rows
+          .map((item) => mapEmployee(item))
+          .filter((employee) => employee.id || employee.fullName),
+        EMPLOYEES_TTL_MS,
+      );
     }
-    return false;
-  });
+  }
 
   if (!row) {
     throw new Error("Employee not found");
@@ -122,22 +182,18 @@ export async function markEmployeePresent(options: {
 
   const current = mapEmployee(row);
   if (current.status === "Present") {
-    invalidateEmployeesCache();
-    await remember(EMPLOYEES_CACHE_KEY, EMPLOYEES_TTL_MS, async () =>
-      rows
-        .map((item) => mapEmployee(item))
-        .filter((employee) => employee.id || employee.fullName),
-    );
+    patchEmployeesCache(current);
     return { employee: current, alreadyPresent: true };
   }
 
   row.set("status", "Present");
   row.set("checkedInAt", options.checkedInAt);
   row.set("checkedInVia", options.via);
-  await withSheetsRetry(() => row.save());
+  await withSheetsRetry(() => row.save(), 2);
 
-  invalidateEmployeesCache();
-  return { employee: mapEmployee(row), alreadyPresent: false };
+  const updated = mapEmployee(row);
+  patchEmployeesCache(updated);
+  return { employee: updated, alreadyPresent: false };
 }
 
 export async function resetAllEmployees(): Promise<number> {
