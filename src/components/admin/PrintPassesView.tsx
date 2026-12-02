@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, Download, LoaderCircle, Printer } from "lucide-react";
+import { toast } from "sonner";
 import { PrintablePassCard } from "@/components/admin/PrintablePassCard";
 import { Button } from "@/components/ui/button";
+import { downloadPassesPdf } from "@/lib/attendance/passes-pdf";
 import { getEmployeeCheckInUrl } from "@/lib/app-url";
 import type { Employee } from "@/lib/sheets/types";
 
@@ -16,10 +18,33 @@ type PrintPassesViewProps = {
 /** A4 fits 3×3 portrait school IDs (2.125" × 3.375"). */
 const PASSES_PER_PAGE = 9;
 
+function subscribeMobile(onStoreChange: () => void) {
+  const media = window.matchMedia("(max-width: 767px)");
+  media.addEventListener("change", onStoreChange);
+  return () => media.removeEventListener("change", onStoreChange);
+}
+
+function getMobileSnapshot() {
+  return window.matchMedia("(max-width: 767px)").matches;
+}
+
+function getServerSnapshot() {
+  return false;
+}
+
 export function PrintPassesView({
   employees,
   appBaseUrl,
 }: PrintPassesViewProps) {
+  const isMobile = useSyncExternalStore(
+    subscribeMobile,
+    getMobileSnapshot,
+    getServerSnapshot,
+  );
+  const [pdfState, setPdfState] = useState<"idle" | "working" | "done" | "error">(
+    "idle",
+  );
+
   const pages = useMemo(() => {
     const sorted = [...employees].sort((a, b) =>
       a.fullName.localeCompare(b.fullName),
@@ -30,6 +55,26 @@ export function PrintPassesView({
     }
     return chunks;
   }, [employees]);
+
+  async function handleDownloadPdf() {
+    setPdfState("working");
+    try {
+      await downloadPassesPdf({ employees, appBaseUrl });
+      setPdfState("done");
+      toast.success("PDF downloaded");
+    } catch (error) {
+      console.error(error);
+      setPdfState("error");
+      toast.error("Could not create the PDF. Try again.");
+    }
+  }
+
+  useEffect(() => {
+    if (!isMobile || employees.length === 0 || pdfState !== "idle") return;
+    void handleDownloadPdf();
+    // Auto-download once when opening on mobile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMobile, employees.length]);
 
   if (employees.length === 0) {
     return (
@@ -44,6 +89,65 @@ export function PrintPassesView({
         >
           Back to admin
         </Link>
+      </div>
+    );
+  }
+
+  if (isMobile) {
+    return (
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-5 px-4 py-10 text-center">
+        <div className="space-y-2">
+          <p className="text-xs font-semibold tracking-[0.18em] text-[#004b93] uppercase">
+            Mobile
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#0b1220]">
+            Download guest passes
+          </h1>
+          <p className="text-sm leading-6 text-[#5b6b86]">
+            {employees.length} school IDs · {pages.length} A4 page
+            {pages.length === 1 ? "" : "s"} · PDF download (no on-screen preview)
+          </p>
+        </div>
+
+        <div className="rounded-md border border-[#d7e0ee] bg-white px-4 py-5">
+          {pdfState === "working" || pdfState === "idle" ? (
+            <p className="inline-flex items-center gap-2 text-sm text-[#0b1220]">
+              <LoaderCircle className="size-4 animate-spin text-[#005eef]" />
+              Preparing PDF…
+            </p>
+          ) : null}
+          {pdfState === "done" ? (
+            <p className="text-sm text-[#0b1220]">
+              PDF ready. Check your downloads folder.
+            </p>
+          ) : null}
+          {pdfState === "error" ? (
+            <p className="text-sm text-[#e32934]">
+              Download failed. Tap below to try again.
+            </p>
+          ) : null}
+        </div>
+
+        <div className="grid gap-2">
+          <Button
+            type="button"
+            className="h-12"
+            onClick={() => void handleDownloadPdf()}
+            disabled={pdfState === "working" || pdfState === "idle"}
+          >
+            <Download className="size-4" />
+            {pdfState === "working" || pdfState === "idle"
+              ? "Creating PDF…"
+              : "Download PDF again"}
+          </Button>
+          <Link
+            href="/admin"
+            className="inline-flex h-12 items-center justify-center gap-1.5 rounded-md border border-[#d7e0ee] bg-white px-3 text-sm font-medium text-[#0b1220]"
+          >
+            <ArrowLeft className="size-4" />
+            Back to admin
+          </Link>
+        </div>
       </div>
     );
   }
@@ -69,6 +173,16 @@ export function PrintPassesView({
               <ArrowLeft className="size-4" />
               Back
             </Link>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10"
+              onClick={() => void handleDownloadPdf()}
+              disabled={pdfState === "working"}
+            >
+              <Download className="size-4" />
+              {pdfState === "working" ? "PDF…" : "Download PDF"}
+            </Button>
             <Button
               type="button"
               className="h-10"

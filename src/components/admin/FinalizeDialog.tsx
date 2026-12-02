@@ -35,7 +35,7 @@ export function FinalizeDialog({
         return;
       }
 
-      downloadAttendancePdf({
+      await downloadAttendancePdf({
         eventName: result.eventName || "PCPPI Christmas Party Attendance",
         finalizedAt: result.finalizedAt || new Date().toISOString(),
         employees: result.employees,
