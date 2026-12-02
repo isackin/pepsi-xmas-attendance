@@ -189,3 +189,120 @@
     transform: translateY(0);
   }
 }
+
+/*
+ * School ID cut size (CR80 portrait / lanyard orientation):
+ * 2.125in wide × 3.375in tall  (NOT landscape credit-card)
+ * A4 fits 3 columns × 3 rows = 9 IDs
+ */
+.print-page {
+  aspect-ratio: 210 / 297;
+  width: 100%;
+}
+
+.printable-pass-slot {
+  width: 2.125in !important;
+  height: 3.375in !important;
+  max-width: 2.125in !important;
+  max-height: 3.375in !important;
+  aspect-ratio: 2.125 / 3.375;
+}
+
+.printable-pass {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body {
+    width: 210mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  html,
+  body,
+  .print-root {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  .print-hidden,
+  [data-sonner-toaster],
+  [data-sonner-toast] {
+    display: none !important;
+  }
+
+  .print-pages {
+    display: block !important;
+    width: 210mm !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-page {
+    display: grid !important;
+    grid-template-columns: repeat(3, 2.125in) !important;
+    grid-template-rows: repeat(3, 3.375in) !important;
+    column-gap: 0.12in !important;
+    row-gap: 0.08in !important;
+    justify-content: center;
+    align-content: center;
+    box-sizing: border-box;
+    aspect-ratio: auto;
+    width: 210mm !important;
+    height: 297mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .printable-pass-slot,
+  .printable-pass {
+    width: 2.125in !important;
+    height: 3.375in !important;
+    max-width: 2.125in !important;
+    max-height: 3.375in !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Vector QR modules stay sharp when printed */
+  .printable-qr svg {
+    width: 28mm !important;
+    height: 28mm !important;
+    shape-rendering: crispEdges;
+  }
+
+  .printable-qr img {
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
+  }
+}

@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Copy,
   ListFilter,
+  Printer,
   QrCode,
   RefreshCw,
   ScanLine,
@@ -277,6 +278,13 @@ export function EmployeeTable({ employees, appBaseUrl }: EmployeeTableProps) {
           Refresh
         </Button>
         <Link
+          href="/admin/print"
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-[#d7e0ee] bg-white px-3 text-sm font-medium text-[#0b1220] transition hover:bg-[#f8fafc]"
+        >
+          <Printer className="size-4" />
+          Print all passes
+        </Link>
+        <Link
           href="/admin/scan"
           className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-[#005eef] px-3 text-sm font-medium text-white transition hover:bg-[#0046b8]"
         >
@@ -299,6 +307,16 @@ export function EmployeeTable({ employees, appBaseUrl }: EmployeeTableProps) {
           <RotateCcw className="size-4" />
           Reset attendance
         </Button>
+      </div>
+
+      <div className="md:hidden">
+        <Link
+          href="/admin/print"
+          className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-md border border-[#d7e0ee] bg-white px-3 text-sm font-medium text-[#0b1220]"
+        >
+          <Printer className="size-4" />
+          Print all passes
+        </Link>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#d7e0ee] bg-white/95 px-4 py-3 safe-pb backdrop-blur-md md:hidden">

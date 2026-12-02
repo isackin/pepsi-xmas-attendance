@@ -73,9 +73,44 @@ function sleep(ms: number) {
   return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 }
 
-function isQuotaError(error: unknown) {
+const SHEETS_TIMEOUT_MS = 20_000;
+
+function withTimeout<T>(operation: () => Promise<T>, ms = SHEETS_TIMEOUT_MS) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("Sheets request timed out (network error)"));
+    }, ms);
+
+    operation().then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+function isRetryableSheetsError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  return message.includes("429") || /quota exceeded/i.test(message);
+  const cause =
+    error instanceof Error && error.cause
+      ? String(error.cause)
+      : "";
+  const text = `${message}\n${cause}`;
+
+  return (
+    message.includes("429") ||
+    /quota exceeded/i.test(text) ||
+    /network error/i.test(text) ||
+    /timed out/i.test(text) ||
+    /fetch failed/i.test(text) ||
+    /ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up/i.test(text) ||
+    /undici|other side closed|connect timeout/i.test(text)
+  );
 }
 
 export async function withSheetsRetry<T>(
@@ -86,12 +121,14 @@ export async function withSheetsRetry<T>(
 
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      return await operation();
+      return await withTimeout(operation);
     } catch (error) {
       lastError = error;
-      if (!isQuotaError(error) || attempt === attempts - 1) {
+      if (!isRetryableSheetsError(error) || attempt === attempts - 1) {
         throw error;
       }
+      // Drop cached doc so the next attempt re-auths cleanly.
+      cachedDoc = null;
       const delay = 700 * 2 ** attempt + Math.floor(Math.random() * 250);
       await sleep(delay);
     }
@@ -121,7 +158,8 @@ async function createSpreadsheet(): Promise<GoogleSpreadsheet> {
 export async function getSpreadsheet(
   options?: { force?: boolean },
 ): Promise<GoogleSpreadsheet> {
-  const now = Date.now();
+  // performance.now() is prerender-safe; Date.now() is not under Cache Components.
+  const now = performance.now();
   if (
     !options?.force &&
     cachedDoc &&

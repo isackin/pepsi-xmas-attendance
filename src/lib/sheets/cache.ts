@@ -6,12 +6,17 @@ type CacheEntry<T> = {
 const store = new Map<string, CacheEntry<unknown>>();
 const inflight = new Map<string, Promise<unknown>>();
 
+function monotonicNow() {
+  // performance.now() is allowed during Next.js prerender; Date.now() is not.
+  return performance.now();
+}
+
 export async function remember<T>(
   key: string,
   ttlMs: number,
   loader: () => Promise<T>,
 ): Promise<T> {
-  const now = Date.now();
+  const now = monotonicNow();
   const hit = store.get(key) as CacheEntry<T> | undefined;
   if (hit && hit.expiresAt > now) {
     return hit.value;
@@ -22,7 +27,7 @@ export async function remember<T>(
 
   const promise = loader()
     .then((value) => {
-      store.set(key, { value, expiresAt: Date.now() + ttlMs });
+      store.set(key, { value, expiresAt: monotonicNow() + ttlMs });
       return value;
     })
     .finally(() => {

@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
+export const BRAND_BADGE_SRC = "/brand/pepsi-santa-badge.png";
+
 type BrandMarkProps = {
   className?: string;
   size?: "sm" | "md" | "lg" | "hero";
@@ -9,10 +11,10 @@ type BrandMarkProps = {
 };
 
 const sizes = {
-  sm: { px: 40, className: "size-10" },
-  md: { px: 64, className: "size-16" },
-  lg: { px: 96, className: "size-24" },
-  hero: { px: 160, className: "size-36 sm:size-40" },
+  sm: { px: 48, className: "size-12" },
+  md: { px: 80, className: "size-20" },
+  lg: { px: 128, className: "size-32" },
+  hero: { px: 200, className: "size-44 sm:size-52" },
 } as const;
 
 export function BrandMark({
@@ -26,7 +28,7 @@ export function BrandMark({
   return (
     <div className={cn("flex flex-col items-center gap-3", className)}>
       <Image
-        src="/brand/pepsi-2023.svg"
+        src={BRAND_BADGE_SRC}
         alt="Pepsi"
         width={dim.px}
         height={dim.px}
@@ -34,7 +36,7 @@ export function BrandMark({
         unoptimized
         className={cn(
           dim.className,
-          "drop-shadow-[0_10px_18px_rgba(0,75,147,0.18)]",
+          "object-contain drop-shadow-[0_10px_18px_rgba(0,75,147,0.18)]",
         )}
       />
       {showWordmark ? (

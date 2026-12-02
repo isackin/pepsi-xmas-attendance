@@ -100,10 +100,16 @@ export function QrDialog({ open, onOpenChange, fullName, url }: QrDialogProps) {
             <QRCodeCanvas
               value={url}
               size={220}
-              level="M"
+              level="H"
               includeMargin
               bgColor="#ffffff"
               fgColor="#000000"
+              imageSettings={{
+                src: "/brand/pepsi-santa-badge.png",
+                height: 72,
+                width: 72,
+                excavate: true,
+              }}
             />
           </div>
           <p className="max-w-full break-all text-center text-xs text-muted-foreground">
