@@ -5,6 +5,7 @@ import { PrintPassesView } from "@/components/admin/PrintPassesView";
 import { getAppBaseUrl } from "@/lib/app-url";
 import { requireAdminSession } from "@/lib/auth/session";
 import { getEmployeeBySlug, listEmployees } from "@/lib/sheets/employees";
+import type { Employee } from "@/lib/sheets/types";
 
 export default async function AdminPrintPassesPage({
   searchParams,
@@ -20,24 +21,22 @@ export default async function AdminPrintPassesPage({
 
   const { employee: slug } = await searchParams;
   const singlePass = slug !== undefined;
-  const retryUrl = typeof slug === "string"
-    ? "/admin/print?" + new URLSearchParams({ employee: slug })
-    : "/admin/print";
+  const retryUrl =
+    typeof slug === "string"
+      ? "/admin/print?" + new URLSearchParams({ employee: slug })
+      : "/admin/print";
 
+  let employees: Employee[];
   try {
     // Prefer cache first; a hard refresh from admin already warms the list.
-    const employee = typeof slug === "string" && slug
-      ? await getEmployeeBySlug(slug)
-      : null;
-    const employees = singlePass ? (employee ? [employee] : []) : await listEmployees();
-    return (
-      <PrintPassesView
-        key={retryUrl}
-        employees={employees}
-        appBaseUrl={getAppBaseUrl()}
-        singlePass={singlePass}
-      />
-    );
+    if (singlePass) {
+      const employee = typeof slug === "string" && slug
+        ? await getEmployeeBySlug(slug)
+        : null;
+      employees = employee ? [employee] : [];
+    } else {
+      employees = await listEmployees();
+    }
   } catch {
     return (
       <div className="mx-auto flex min-h-full w-full max-w-lg flex-col items-center justify-center gap-4 px-4 py-16 text-center">
@@ -65,4 +64,13 @@ export default async function AdminPrintPassesPage({
       </div>
     );
   }
+
+  return (
+    <PrintPassesView
+      key={retryUrl}
+      employees={employees}
+      appBaseUrl={getAppBaseUrl()}
+      singlePass={singlePass}
+    />
+  );
 }

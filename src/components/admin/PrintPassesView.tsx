@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowLeft, Download, LoaderCircle, Printer } from "lucide-react";
 import { toast } from "sonner";
@@ -58,7 +58,7 @@ export function PrintPassesView({
     return chunks;
   }, [employees]);
 
-  async function handleDownloadPdf() {
+  const handleDownloadPdf = useCallback(async () => {
     setPdfState("working");
     try {
       await downloadPassesPdf({ employees, appBaseUrl, singlePass });
@@ -69,14 +69,13 @@ export function PrintPassesView({
       setPdfState("error");
       toast.error("Could not create the PDF. Try again.");
     }
-  }
+  }, [employees, appBaseUrl, singlePass]);
 
   useEffect(() => {
     if (!isMobile || employees.length === 0 || pdfState !== "idle") return;
-    void handleDownloadPdf();
-    // Auto-download once when opening on mobile.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMobile, employees.length]);
+    const timer = window.setTimeout(() => void handleDownloadPdf(), 0);
+    return () => window.clearTimeout(timer);
+  }, [isMobile, employees.length, pdfState, handleDownloadPdf]);
 
   if (employees.length === 0) {
     return (

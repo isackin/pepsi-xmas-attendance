@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/app/actions/auth";
+import { AddEmployeeDialog } from "@/components/admin/AddEmployeeDialog";
 import { EmployeeTable } from "@/components/admin/EmployeeTable";
 import { AppHeader } from "@/components/brand/AppHeader";
 import { BrandMark } from "@/components/brand/BrandMark";
@@ -39,11 +40,14 @@ export default async function AdminPage() {
               </p>
             </div>
           </div>
-          <form action={logoutAction}>
-            <Button type="submit" variant="outline" size="lg">
-              Log out
-            </Button>
-          </form>
+          <div className="flex flex-wrap gap-2">
+            <AddEmployeeDialog />
+            <form action={logoutAction}>
+              <Button type="submit" variant="outline" size="lg">
+                Log out
+              </Button>
+            </form>
+          </div>
         </div>
 
         <EmployeeTable employees={employees} appBaseUrl={getAppBaseUrl()} />

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { getSheet, withSheetsRetry } from "@/lib/sheets/client";
 import {
   invalidateCache,
@@ -102,6 +103,31 @@ export async function getEmployeeById(id: string): Promise<Employee | null> {
   const target = id.trim();
   const employees = await listEmployees();
   return employees.find((employee) => employee.id === target) ?? null;
+}
+
+export async function addEmployee(fullName: string): Promise<void> {
+  const identifier = randomUUID();
+  const nameSlug = slugifyName(fullName).slice(0, 60).replace(/-+$/, "");
+  const employee = {
+    id: `emp_${identifier}`,
+    fullName,
+    slug: `${nameSlug || "employee"}-${identifier}`,
+    status: "",
+    checkedInAt: "",
+    checkedInVia: "",
+    notes: "",
+  } satisfies Omit<Employee, "rowNumber">;
+  const sheet = await employeesSheet();
+
+  try {
+    await sheet.addRow(toRowValues(employee), { raw: true, insert: true });
+  } catch (error) {
+    // An append may have reached Sheets even if the response was lost.
+    const rows = await readEmployeesFresh();
+    if (!rows.some((row) => row.id === employee.id)) throw error;
+  }
+
+  invalidateEmployeesCache();
 }
 
 function matchesEmployee(

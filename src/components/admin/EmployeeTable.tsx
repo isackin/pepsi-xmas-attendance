@@ -489,7 +489,7 @@ export function EmployeeTable({ employees, appBaseUrl }: EmployeeTableProps) {
             <div className="mt-4 grid grid-cols-3 gap-2">
               <Button
                 variant="outline"
-                className="h-11"
+                className="h-11 px-2 text-xs"
                 nativeButton={false}
                 render={<Link href={printPassUrl(employee)} prefetch={false} />}
               >
@@ -499,7 +499,7 @@ export function EmployeeTable({ employees, appBaseUrl }: EmployeeTableProps) {
               <Button
                 type="button"
                 variant="outline"
-                className="h-11"
+                className="h-11 px-2 text-xs"
                 onClick={() => copyLink(employee)}
               >
                 <Copy className="size-4" />
@@ -507,7 +507,7 @@ export function EmployeeTable({ employees, appBaseUrl }: EmployeeTableProps) {
               </Button>
               <Button
                 type="button"
-                className="h-11"
+                className="h-11 px-2 text-xs"
                 onClick={() => setQrEmployee(employee)}
               >
                 <QrCode className="size-4" />

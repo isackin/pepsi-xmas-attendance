@@ -5,6 +5,7 @@ import { markPresentDetailed } from "@/lib/attendance/mark-present";
 import { requireAdminSession } from "@/lib/auth/session";
 import { nowManilaIso } from "@/lib/datetime";
 import {
+  addEmployee,
   finalizeUncheckedAsAbsent,
   invalidateEmployeesCache,
   resetAllEmployees,
@@ -34,6 +35,26 @@ export type MarkPresentActionResult = {
   alreadyPresent?: boolean;
   employee?: Employee;
 };
+
+export async function addEmployeeAction(formData: FormData) {
+  const session = await requireAdminSession();
+  if (!session) return { error: "Please sign in again" };
+
+  const value = formData.get("fullName");
+  const fullName = typeof value === "string" ? value.trim() : "";
+  if (!fullName || fullName.length > 120 || fullName.startsWith("=")) {
+    return { error: "Enter a valid full name with up to 120 characters." };
+  }
+
+  try {
+    await addEmployee(fullName);
+  } catch {
+    return { error: "Could not add the employee. Check the roster before trying again." };
+  }
+
+  revalidatePath("/admin");
+  return { fullName };
+}
 
 export async function resetAttendanceAction(): Promise<ResetAttendanceState> {
   const session = await requireAdminSession();

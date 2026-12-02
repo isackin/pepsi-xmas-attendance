@@ -170,7 +170,8 @@ export async function downloadPassesPdf({
     }
   }
 
-  doc.save(singlePass
+  const filename = singlePass && employees[0]
     ? `pcppi-pass-${employees[0].slug}.pdf`
-    : "pcppi-christmas-party-passes.pdf");
+    : "pcppi-christmas-party-passes.pdf";
+  doc.save(filename);
 }
