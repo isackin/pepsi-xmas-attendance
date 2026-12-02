@@ -15,6 +15,7 @@ const GAP_Y_MM = 2;
 type DownloadPassesPdfOptions = {
   employees: Employee[];
   appBaseUrl: string;
+  singlePass?: boolean;
 };
 
 async function loadBadgeDataUrl() {
@@ -92,6 +93,7 @@ function chunkEmployees(employees: Employee[]) {
 export async function downloadPassesPdf({
   employees,
   appBaseUrl,
+  singlePass = false,
 }: DownloadPassesPdfOptions) {
   const badgeDataUrl = await loadBadgeDataUrl();
   const pages = chunkEmployees(employees);
@@ -114,6 +116,7 @@ export async function downloadPassesPdf({
       const x = originX + col * (CARD_W_MM + GAP_X_MM);
       const y = originY + row * (CARD_H_MM + GAP_Y_MM);
       const employee = pageEmployees[slot];
+      if (!employee && singlePass) continue;
 
       doc.setDrawColor(184, 196, 214);
       doc.setLineWidth(0.3);
@@ -167,5 +170,7 @@ export async function downloadPassesPdf({
     }
   }
 
-  doc.save("pcppi-christmas-party-passes.pdf");
+  doc.save(singlePass
+    ? `pcppi-pass-${employees[0].slug}.pdf`
+    : "pcppi-christmas-party-passes.pdf");
 }

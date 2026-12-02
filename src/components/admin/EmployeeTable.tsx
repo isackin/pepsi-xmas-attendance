@@ -56,6 +56,10 @@ type StatusFilter = "all" | "Present" | "Absent" | "pending";
 type SortKey = "fullName" | "status" | "checkedInAt" | "checkedInVia";
 type SortDir = "asc" | "desc";
 
+function printPassUrl(employee: Employee) {
+  return "/admin/print?" + new URLSearchParams({ employee: employee.slug });
+}
+
 export function EmployeeTable({ employees, appBaseUrl }: EmployeeTableProps) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -413,6 +417,15 @@ export function EmployeeTable({ employees, appBaseUrl }: EmployeeTableProps) {
                 <TableCell>
                   <div className="flex justify-end gap-2">
                     <Button
+                      variant="outline"
+                      size="sm"
+                      nativeButton={false}
+                      render={<Link href={printPassUrl(employee)} prefetch={false} />}
+                    >
+                      <Printer className="size-4" />
+                      Print
+                    </Button>
+                    <Button
                       type="button"
                       variant="outline"
                       size="sm"
@@ -473,7 +486,16 @@ export function EmployeeTable({ employees, appBaseUrl }: EmployeeTableProps) {
                 </dd>
               </div>
             </dl>
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <Button
+                variant="outline"
+                className="h-11"
+                nativeButton={false}
+                render={<Link href={printPassUrl(employee)} prefetch={false} />}
+              >
+                <Printer className="size-4" />
+                Print
+              </Button>
               <Button
                 type="button"
                 variant="outline"

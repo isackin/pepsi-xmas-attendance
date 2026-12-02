@@ -4,9 +4,13 @@ import { redirect } from "next/navigation";
 import { PrintPassesView } from "@/components/admin/PrintPassesView";
 import { getAppBaseUrl } from "@/lib/app-url";
 import { requireAdminSession } from "@/lib/auth/session";
-import { listEmployees } from "@/lib/sheets/employees";
+import { getEmployeeBySlug, listEmployees } from "@/lib/sheets/employees";
 
-export default async function AdminPrintPassesPage() {
+export default async function AdminPrintPassesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ employee?: string | string[] }>;
+}) {
   await connection();
 
   const session = await requireAdminSession();
@@ -14,11 +18,25 @@ export default async function AdminPrintPassesPage() {
     redirect("/login");
   }
 
+  const { employee: slug } = await searchParams;
+  const singlePass = slug !== undefined;
+  const retryUrl = typeof slug === "string"
+    ? "/admin/print?" + new URLSearchParams({ employee: slug })
+    : "/admin/print";
+
   try {
     // Prefer cache first; a hard refresh from admin already warms the list.
-    const employees = await listEmployees();
+    const employee = typeof slug === "string" && slug
+      ? await getEmployeeBySlug(slug)
+      : null;
+    const employees = singlePass ? (employee ? [employee] : []) : await listEmployees();
     return (
-      <PrintPassesView employees={employees} appBaseUrl={getAppBaseUrl()} />
+      <PrintPassesView
+        key={retryUrl}
+        employees={employees}
+        appBaseUrl={getAppBaseUrl()}
+        singlePass={singlePass}
+      />
     );
   } catch {
     return (
@@ -32,7 +50,7 @@ export default async function AdminPrintPassesPage() {
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <Link
-            href="/admin/print"
+            href={retryUrl}
             className="inline-flex h-11 items-center justify-center rounded-md bg-[#005eef] px-4 text-sm font-medium text-white"
           >
             Retry

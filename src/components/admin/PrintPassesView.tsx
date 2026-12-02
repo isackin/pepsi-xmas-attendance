@@ -13,6 +13,7 @@ import type { Employee } from "@/lib/sheets/types";
 type PrintPassesViewProps = {
   employees: Employee[];
   appBaseUrl: string;
+  singlePass: boolean;
 };
 
 /** A4 fits 3×3 portrait school IDs (2.125" × 3.375"). */
@@ -35,6 +36,7 @@ function getServerSnapshot() {
 export function PrintPassesView({
   employees,
   appBaseUrl,
+  singlePass,
 }: PrintPassesViewProps) {
   const isMobile = useSyncExternalStore(
     subscribeMobile,
@@ -59,7 +61,7 @@ export function PrintPassesView({
   async function handleDownloadPdf() {
     setPdfState("working");
     try {
-      await downloadPassesPdf({ employees, appBaseUrl });
+      await downloadPassesPdf({ employees, appBaseUrl, singlePass });
       setPdfState("done");
       toast.success("PDF downloaded");
     } catch (error) {
@@ -79,9 +81,13 @@ export function PrintPassesView({
   if (employees.length === 0) {
     return (
       <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 px-4 py-16 text-center">
-        <h1 className="text-xl font-semibold text-[#0b1220]">No guests to print</h1>
+        <h1 className="text-xl font-semibold text-[#0b1220]">
+          {singlePass ? "Guest pass unavailable" : "No guests to print"}
+        </h1>
         <p className="text-sm text-[#5b6b86]">
-          Add guests to the roster, then come back to print their QR passes.
+          {singlePass
+            ? "Return to the guest list to select a pass."
+            : "Add guests to the roster, then come back to print their QR passes."}
         </p>
         <Link
           href="/admin"
@@ -101,10 +107,10 @@ export function PrintPassesView({
             Mobile
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-[#0b1220]">
-            Download guest passes
+            {singlePass ? "Download guest pass" : "Download guest passes"}
           </h1>
           <p className="text-sm leading-6 text-[#5b6b86]">
-            {employees.length} school IDs · {pages.length} A4 page
+            {employees.length} school ID{employees.length === 1 ? "" : "s"} · {pages.length} A4 page
             {pages.length === 1 ? "" : "s"} · PDF download (no on-screen preview)
           </p>
         </div>
@@ -161,8 +167,8 @@ export function PrintPassesView({
               Print preview
             </p>
             <p className="text-sm text-[#5b6b86]">
-              {employees.length} school IDs · {pages.length} page
-              {pages.length === 1 ? "" : "s"} · 9 per A4 · portrait
+              {employees.length} school ID{employees.length === 1 ? "" : "s"} · {pages.length} page
+              {pages.length === 1 ? "" : "s"} · {singlePass ? "A4" : "9 per A4"} · portrait
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -189,7 +195,7 @@ export function PrintPassesView({
               onClick={() => window.print()}
             >
               <Printer className="size-4" />
-              Print all
+              {singlePass ? "Print" : "Print all"}
             </Button>
           </div>
         </div>
@@ -204,6 +210,7 @@ export function PrintPassesView({
             {Array.from({ length: PASSES_PER_PAGE }, (_, slot) => {
               const employee = pageEmployees[slot];
               if (!employee) {
+                if (singlePass) return null;
                 return (
                   <div
                     key={`empty-${pageIndex}-${slot}`}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserQRCodeReader, type IScannerControls } from "@zxing/browser";
 import { toast } from "sonner";
-import { Camera, CheckCircle2, ImageUp, Loader2 } from "lucide-react";
+import { Camera, CheckCircle2, ImageUp, Loader2, Volume2 } from "lucide-react";
 import { markPresentAdminScanAction } from "@/app/actions/attendance";
 import { extractSlugFromQrPayload } from "@/lib/attendance/parse-qr";
 import { celebrateCheckIn } from "@/lib/celebrate";
@@ -15,10 +15,17 @@ type ScanFeedback = {
   checkedInAt: string;
 };
 
+const scanCues = {
+  success: { label: "Test success (Nice!)", src: "/scan-nice.mp3" },
+  alreadyPresent: { label: "Test already checked in (Bruh)", src: "/scan-bruh.m4a" },
+  notFound: { label: "Test unknown guest (Nuh-uh)", src: "/scan-nuh-uh.m4a" },
+} as const;
+
 export function QrScanner() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const scanAudioRef = useRef<HTMLAudioElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
-  const lastScanRef = useRef<{ slug: string; at: number } | null>(null);
+  const lastScanRef = useRef<{ key: string; at: number } | null>(null);
   const inFlightRef = useRef(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -26,33 +33,48 @@ export function QrScanner() {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
 
+  const playScanCue = useCallback((outcome: keyof typeof scanCues) => {
+    const audio = scanAudioRef.current;
+    if (!audio) return;
+
+    const { src } = scanCues[outcome];
+    if (audio.getAttribute("src") === src) {
+      audio.currentTime = 0;
+    } else {
+      audio.src = src;
+    }
+    void audio.play().catch(() => {
+      // Browsers can require a click on a test button before playback.
+    });
+  }, []);
+
   const handlePayload = useCallback(async (raw: string) => {
+    if (inFlightRef.current) return;
+
     const slug = extractSlugFromQrPayload(raw);
+    const key = slug ?? raw;
+    const now = Date.now();
+    const last = lastScanRef.current;
+    if (last && last.key === key && now - last.at < 2500) {
+      return;
+    }
+
+    lastScanRef.current = { key, at: now };
+    navigator.vibrate?.(50);
     if (!slug) {
       toast.error("QR is not a PCPPI attendance link");
       return;
     }
 
-    const now = Date.now();
-    const last = lastScanRef.current;
-    if (last && last.slug === slug && now - last.at < 2500) {
-      return;
-    }
-    if (inFlightRef.current) return;
-
-    lastScanRef.current = { slug, at: now };
     inFlightRef.current = true;
     setPending(true);
     setFlash("ok");
     window.setTimeout(() => setFlash(null), 450);
 
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-      navigator.vibrate?.(20);
-    }
-
     try {
       const result = await markPresentAdminScanAction(slug);
       if (result.error || !result.employee) {
+        if (result.errorCode === "guest_not_found") playScanCue("notFound");
         toast.error(result.error || "Scan failed");
         return;
       }
@@ -64,21 +86,20 @@ export function QrScanner() {
       });
 
       if (result.alreadyPresent) {
+        playScanCue("alreadyPresent");
         setFlash("dup");
         window.setTimeout(() => setFlash(null), 500);
         toast.message(`${result.employee.fullName} is already Present`);
       } else {
+        playScanCue("success");
         toast.success(`${result.employee.fullName} marked Present`);
         celebrateCheckIn();
-        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-          navigator.vibrate?.([30, 40, 30]);
-        }
       }
     } finally {
       inFlightRef.current = false;
       setPending(false);
     }
-  }, []);
+  }, [playScanCue]);
 
   useEffect(() => {
     let active = true;
@@ -267,6 +288,20 @@ export function QrScanner() {
             }}
           />
         </label>
+        <audio ref={scanAudioRef} src={scanCues.success.src} preload="auto" />
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Scan sound tests">
+          {(Object.keys(scanCues) as (keyof typeof scanCues)[]).map((outcome) => (
+            <button
+              key={outcome}
+              type="button"
+              className="touch-target inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-white px-3 text-sm font-medium text-foreground transition hover:bg-secondary"
+              onClick={() => playScanCue(outcome)}
+            >
+              <Volume2 className="size-4" aria-hidden="true" />
+              {scanCues[outcome].label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

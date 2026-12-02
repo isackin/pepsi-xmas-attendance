@@ -30,6 +30,7 @@ export type FinalizeAttendanceState = {
 export type MarkPresentActionResult = {
   ok?: boolean;
   error?: string;
+  errorCode?: "guest_not_found";
   alreadyPresent?: boolean;
   employee?: Employee;
 };
@@ -105,10 +106,9 @@ export async function markPresentAdminScanAction(
       employee: result.employee,
     };
   } catch (error) {
-    const message =
-      error instanceof Error && error.message === "Employee not found"
-        ? "Guest not found"
-        : "Unable to mark present";
-    return { error: message };
+    if (error instanceof Error && error.message === "Employee not found") {
+      return { error: "Guest not found", errorCode: "guest_not_found" };
+    }
+    return { error: "Unable to mark present" };
   }
 }
